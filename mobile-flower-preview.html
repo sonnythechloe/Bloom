@@ -628,7 +628,7 @@ function resize(){
   const asp=w/h,tan=Math.tan(cam.fov*Math.PI/360);
   renderer.setSize(w,h,false);cam.aspect=asp;
   // Mobile framing: keep the lower data strip untouched while making the bloom read larger.
-  head.scale.setScalar(1.49);
+  head.scale.setScalar(1.40);
   // Editorial portrait composition: stem leads from lower left to the bloom at upper right.
   const lookX=.40,lookY=.75,dist=Math.max(5.35,4.7/asp)/(2*tan);
   cam.position.set(lookX,lookY+.34,dist);cam.lookAt(lookX,lookY,0);cam.rotateZ(.16);cam.updateProjectionMatrix();
