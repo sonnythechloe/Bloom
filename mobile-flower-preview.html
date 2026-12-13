@@ -629,8 +629,9 @@ function resize(){
   renderer.setSize(w,h,false);cam.aspect=asp;
   // Mobile framing: keep the lower data strip untouched while making the bloom read larger.
   head.scale.setScalar(1.32);
-  const lookX=.50,lookY=.38,dist=Math.max(5.1,4.7/asp)/(2*tan);
-  cam.position.set(lookX,lookY+.34,dist);cam.lookAt(lookX,lookY,0);cam.updateProjectionMatrix();
+  // Editorial portrait composition: stem leads from lower left to the bloom at upper right.
+  const lookX=.28,lookY=.42,dist=Math.max(5.1,4.7/asp)/(2*tan);
+  cam.position.set(lookX,lookY+.34,dist);cam.lookAt(lookX,lookY,0);cam.rotateZ(.16);cam.updateProjectionMatrix();
   return;
  }
  head.scale.setScalar(1);
