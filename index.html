@@ -1,0 +1,632 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Bloom — Blue Ambient V3</title>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,200..700&family=IBM+Plex+Mono:wght@400;500&family=Noto+Sans+KR:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#07080a;--ink:#e8ebee;--dim:#8b939b;--line:rgba(205,214,222,.18);--line2:rgba(205,214,222,.45);
+--mono:'IBM Plex Mono',ui-monospace,Menlo,monospace;--sans:'Archivo','Noto Sans KR',system-ui,sans-serif;
+--pad:clamp(16px,2.4vw,36px);--accent:#F3E3C6;--strip:128px}
+*{box-sizing:border-box;margin:0;padding:0}
+html{background:var(--bg);color:var(--ink);font-family:var(--sans);scroll-behavior:smooth}
+body{overflow-x:hidden;-webkit-font-smoothing:antialiased}
+.mono{font-family:var(--mono);font-size:11px;letter-spacing:normal;text-transform:uppercase;color:var(--dim)}
+header{position:fixed;inset:0 0 auto;z-index:20;display:flex;justify-content:space-between;align-items:baseline;
+padding:calc(env(safe-area-inset-top,0px) + 14px) var(--pad) 12px;border-bottom:1px solid var(--line);background:rgba(7,8,10,.7)}
+header b{font-weight:500;letter-spacing:.22em;font-size:16px}
+nav{display:flex;gap:clamp(14px,2.4vw,34px)}
+nav a{color:var(--dim);text-decoration:none;font:11px var(--mono);letter-spacing:normal}
+nav a:hover{color:var(--ink)}nav a i{font-style:normal;color:var(--accent);margin-right:.6em}
+#live{position:relative;height:100svh;min-height:620px;overflow:hidden}
+#gl{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:pan-y}
+#leaders{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#leaders path{fill:none;stroke:var(--line2);stroke-width:1}
+#leaders circle{fill:none;stroke:var(--ink);stroke-width:1}
+#leaders text{fill:var(--ink);font:10px var(--mono)}
+.state{position:absolute;left:var(--pad);bottom:calc(var(--strip) + 34px);max-width:min(46vw,520px)}
+.state .stage{font-weight:200;font-stretch:112%;font-size:clamp(34px,5.6vw,84px);line-height:.95;letter-spacing:-.01em;margin:10px 0 14px}
+.state .stage small{display:block;font:400 clamp(12px,1.1vw,15px) var(--sans);letter-spacing:.02em;color:var(--dim);margin-top:10px;font-stretch:100%}
+.ticks{display:flex;gap:4px;width:min(260px,100%)}
+.ticks i{flex:1;height:3px;background:var(--line)}.ticks i.on{background:var(--ink)}
+.hint{margin-top:16px;font-size:12px;line-height:1.7;color:var(--dim);max-width:34ch}
+.strip{position:absolute;left:0;right:0;bottom:0;display:grid;grid-template-columns:repeat(4,1fr);gap:0 var(--pad);
+padding:36px var(--pad) calc(env(safe-area-inset-bottom,0px) + 18px);background:linear-gradient(transparent,var(--bg) 42%)}
+.cell{border-top:1px solid var(--line2);padding-top:10px;min-width:0}
+.cell .v{font-weight:200;font-stretch:108%;font-size:clamp(24px,2.8vw,40px);line-height:1.1;margin:8px 0 8px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.cell .v u{text-decoration:none;font-size:.45em;color:var(--dim);margin-left:.3em}
+.cell .sub{font:11px var(--mono);color:var(--dim);letter-spacing:normal}
+.dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:#555;margin-right:8px;vertical-align:1px}
+.dot.ok{background:var(--accent)}.dot.warn{background:#c88}
+.bar{position:relative;height:3px;background:var(--line)}.bar .f{position:absolute;inset:0 auto 0 0;background:var(--ink);width:0}
+.bar .tk{position:absolute;top:-3px;width:1px;height:9px;background:var(--line2)}
+.bar.t{background:linear-gradient(90deg,#93C8F4 0%,#A5ACEF 20%,#C4B2EB 40%,#F5E8C8 60%,#F2CE8D 80%,#E7ADB9 100%)}.bar.t .m{position:absolute;top:-4px;width:2px;height:11px;background:#fff;left:0%}
+#demo{position:fixed;right:var(--pad);top:62px;z-index:30;width:236px;border:1px solid var(--line2);background:rgba(7,8,10,.9);padding:12px;display:none}
+#demo h6{font:500 10px var(--mono);letter-spacing:normal;color:var(--accent);margin-bottom:10px;display:flex;justify-content:space-between}
+#demo label{display:block;font:10px var(--mono);color:var(--dim);margin:10px 0 4px;letter-spacing:normal}
+#demo input[type=range]{width:100%;accent-color:#cfd6dc}
+#demo .row{display:flex;gap:6px;margin-top:8px}
+#demo button{flex:1;background:none;color:var(--ink);border:1px solid var(--line2);padding:8px 4px;font:10px var(--mono);letter-spacing:normal;cursor:pointer;border-radius:0}
+#demo button:hover{background:rgba(255,255,255,.08)}
+section.pg{position:relative;padding:clamp(80px,12vh,150px) var(--pad);border-top:1px solid var(--line)}
+.grid{display:grid;grid-template-columns:repeat(12,1fr);gap:var(--pad)}
+.idx{grid-column:1/4;position:sticky;top:70px;align-self:start}
+.idx b{display:block;font-weight:200;font-stretch:112%;font-size:clamp(44px,6vw,96px);line-height:1}
+.body{grid-column:4/13}
+h2{font-weight:300;font-stretch:108%;font-size:clamp(26px,3.4vw,50px);line-height:1.12;margin-bottom:28px;max-width:20ch}
+p.t{font-size:15px;line-height:1.85;color:#b9c0c6;max-width:58ch;margin-bottom:16px}
+.slots{display:grid;grid-template-columns:1.4fr 1fr;gap:var(--pad);margin:40px 0}
+.slot{aspect-ratio:4/3;border:1px solid var(--line2);position:relative;display:flex;align-items:flex-end;padding:12px;overflow:hidden}
+.slot::before,.slot::after{content:"";position:absolute;background:var(--line);}
+.slot::before{left:0;right:0;top:50%;height:1px}.slot::after{top:0;bottom:0;left:50%;width:1px}
+.slot img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:1}
+.slot span{position:relative;z-index:2;background:var(--bg);padding:2px 6px}
+table{width:100%;border-collapse:collapse;margin:12px 0 36px;font-size:13px}
+td,th{text-align:left;padding:13px 0;border-top:1px solid var(--line);vertical-align:top;font-weight:400}
+th{font:11px var(--mono);color:var(--dim);letter-spacing:.08em;width:30%;padding-right:16px}
+td{color:#c9cfd4;line-height:1.7}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:var(--pad);margin-top:12px}
+.pair div{border-top:1px solid var(--line2);padding-top:12px}
+.chain{display:grid;grid-template-columns:repeat(5,1fr);gap:0;margin:8px 0 40px;border:1px solid var(--line2)}
+.chain div{padding:16px 14px;border-right:1px solid var(--line);position:relative;min-height:128px}
+.chain div:last-child{border-right:0}
+.chain div+div::before{content:"→";position:absolute;left:-9px;top:14px;background:var(--bg);color:var(--accent);font:12px var(--mono);z-index:2}
+.chain b{display:block;font-weight:400;font-size:14px;margin:8px 0 6px}
+.chain small{display:block;font:11px/1.6 var(--mono);color:var(--dim)}
+pre{font:11.5px/1.7 var(--mono);color:#aeb6bd;border:1px solid var(--line);padding:14px;overflow-x:auto;max-width:100%}
+footer{padding:28px var(--pad) calc(env(safe-area-inset-bottom,0px) + 28px);border-top:1px solid var(--line);display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+body.kiosk #demo{display:none!important}
+@media(max-width:820px){
+:root{--strip:196px}
+nav a span{display:none}
+.state{bottom:calc(var(--strip) + 22px);max-width:62vw}
+.state .stage{font-size:clamp(30px,10vw,48px)}
+.hint{display:none}
+.strip{grid-template-columns:1fr 1fr;gap:6px var(--pad);padding-top:26px}
+.cell .v{font-size:25px;margin:5px 0}
+#leaders{display:none}
+#demo{top:auto;bottom:calc(var(--strip) + 8px);right:8px;width:min(236px,calc(100vw - 16px))}
+.idx{grid-column:1/13;position:static}.body{grid-column:1/13}
+.slots,.pair{grid-template-columns:1fr}
+.chain{grid-template-columns:1fr}.chain div{border-right:0;border-bottom:1px solid var(--line);min-height:0}
+.chain div+div::before{content:"↓";left:14px;top:-9px}
+}
+#touchV{color:inherit;font-family:inherit;background:none;border:0;border-bottom:1px solid var(--line2);text-align:left;cursor:pointer;padding:0;max-width:100%}
+#touchV:disabled{cursor:default;border-bottom-color:transparent}
+#touchV:focus-visible{outline:1px solid var(--accent);outline-offset:3px}
+
+/* Optical field: the diffuse light of the physical frosted acrylic, not particles. */
+#live{--field-rgb:147,200,244;--field-level:.14;isolation:isolate;
+ background:linear-gradient(90deg,var(--bg) 0%,rgba(7,8,10,.94) 29%,rgba(7,8,10,.36) 57%,rgba(7,8,10,.04) 100%),
+ linear-gradient(0deg,var(--bg) 0%,rgba(7,8,10,0) 30%,rgba(7,8,10,0) 70%,var(--bg) 100%),
+ linear-gradient(124deg,rgba(var(--field-rgb),0) 24%,rgba(var(--field-rgb),calc(var(--field-level)*.20)) 49%,rgba(var(--field-rgb),var(--field-level)) 76%,rgba(var(--field-rgb),calc(var(--field-level)*.38)) 100%),var(--bg)}
+.hint{max-width:none;color:#aab2ba;line-height:1.75;word-break:keep-all;white-space:normal}
+@media(max-width:820px){#live{background:linear-gradient(0deg,var(--bg) 16%,rgba(7,8,10,0) 49%,var(--bg) 100%),linear-gradient(125deg,rgba(var(--field-rgb),0) 20%,rgba(var(--field-rgb),calc(var(--field-level)*.60)) 65%,rgba(var(--field-rgb),0) 100%),var(--bg)}}
+
+
+/* Confirmed lamp state over the last minute; no simulated history in live mode. */
+.lamp-history{width:min(304px,100%);margin-bottom:30px;color:var(--dim)}
+.lamp-history-head{display:flex;justify-content:space-between;align-items:baseline;gap:10px;border-top:1px solid var(--line);padding-top:10px;margin-bottom:8px;color:var(--ink);font:12px/1.4 var(--sans)}
+.lamp-history-head span:last-child{color:var(--dim);font:10px/1.4 var(--mono)}
+.lamp-history svg{width:100%;height:auto;display:block;overflow:visible}
+.lamp-history .lh-grid{fill:none;stroke:var(--line);stroke-width:.8;vector-effect:non-scaling-stroke}
+.lamp-history .lh-time{stroke-dasharray:2 4}
+.lamp-history .lh-label{font:10px var(--sans);fill:var(--dim)}
+.lamp-history .lh-state{font:10px var(--mono);fill:var(--dim)}
+#lampHistoryLine{fill:none;stroke:var(--ink);stroke-width:1.3;stroke-linejoin:round;stroke-linecap:round;vector-effect:non-scaling-stroke}
+#lampHistoryPoint{fill:var(--accent)}
+#lampHistoryEmpty{font:11px var(--sans);fill:var(--dim)}
+@media(max-width:820px),(max-height:690px){.lamp-history{display:none}}
+
+</style>
+</head>
+<body>
+<header><b>Bloom</b>
+<nav><a href="#live"><span>LIVE INTERACTION</span></a><a id="modeBtn" href="#live" style="color:var(--accent);border:1px solid var(--line2);padding:2px 8px"></a></nav></header>
+
+<section id="live">
+<canvas id="gl"></canvas>
+<svg id="leaders"><path id="L1"/><path id="L2"/><path id="L3"/>
+<circle id="C1" r="5"/><circle id="C2" r="5"/><circle id="C3" r="5"/>
+<text id="T1">B</text><text id="T2">C</text><text id="T3">D</text></svg>
+<div class="state">
+ <div class="lamp-history" aria-label="최근 60초 조명 작동 기록">
+  <div class="lamp-history-head"><span>조명 작동 기록</span><span id="lampHistoryMode">최근 60초</span></div>
+  <svg viewBox="0 0 304 94" role="img" aria-label="시간에 따른 실제 조명의 켜짐과 꺼짐">
+   <path class="lh-grid" d="M30 17H300 M30 65H300"/>
+   <path class="lh-grid lh-time" d="M30 17V65 M97.5 17V65 M165 17V65 M232.5 17V65 M300 17V65"/>
+   <text class="lh-state" x="0" y="20">ON</text><text class="lh-state" x="0" y="68">OFF</text>
+   <path id="lampHistoryLine" d=""/><circle id="lampHistoryPoint" r="2.2" visibility="hidden"/>
+   <text id="lampHistoryEmpty" x="165" y="44" text-anchor="middle">연결 대기 중</text>
+   <text class="lh-label" x="30" y="87">60초 전</text><text class="lh-label" x="165" y="87" text-anchor="middle">30초 전</text><text class="lh-label" x="300" y="87" text-anchor="end">현재</text>
+  </svg>
+ </div>
+ <div class="mono">현재 개화 상태 / Bloom stage <span id="stIdx"></span></div>
+ <div class="stage" id="stName">—<small id="stKo"></small></div>
+ <div class="ticks"><i></i><i></i><i></i><i></i><i></i></div>
+ <!-- EDIT: 인터랙션 안내 문구 -->
+ <p class="hint">BLOOM은 실제 조명과 디지털 꽃을 연결하여<br>사용자의 손길과 주변 환경의 변화를<br>시각적으로 표현합니다.</p>
+</div>
+<div class="strip">
+ <div class="cell"><div class="mono">A / Link</div><div class="v" style="font-size:clamp(15px,1.5vw,20px);margin-top:14px"><i class="dot" id="dot"></i><span id="linkTxt">—</span></div><div class="sub" id="linkSub"></div></div>
+ <div class="cell"><div class="mono">B / Lamp Control</div><button class="v" id="touchV" type="button" aria-label="실물 조명 켜기 또는 끄기" disabled>—</button><div class="sub" id="touchSub"></div></div>
+ <div class="cell"><div class="mono">C / Humidity</div><div class="v"><span id="humV">—</span><u>% RH</u></div><div class="bar" id="humBar"><div class="f"></div></div></div>
+ <div class="cell"><div class="mono">D / Temperature</div><div class="v"><span id="tempV">—</span><u>°C</u></div><div class="bar t"><div class="m" id="tempM"></div></div></div>
+</div>
+</section>
+
+<div id="demo">
+ <h6><span>DEMO / 25–30°C</span><span id="modeLbl"></span></h6>
+ <div class="row"><button id="bTouch">SENSOR INPUT</button><button id="bReset">RESET</button></div>
+ <label>HUMIDITY <b id="hv"></b></label><input type="range" id="hS" min="20" max="95" step="0.5">
+ <label>TEMPERATURE <b id="tv"></b></label><input type="range" id="tS" min="25" max="30" step="0.1">
+ <div class="row"><button id="bMode">MODE ⇄</button><button id="bHide">HIDE (D)</button></div>
+</div>
+
+<script src="config.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(()=>{
+"use strict";
+/* ============ 설정값: 전시장에서 센서 테스트 후 여기만 수정 ============ */
+const CFG={
+ ws:{url:null,port:8765,staleMs:6000},                 // url null → ws://접속호스트:8765
+ humidity:{min:50,max:85,openTau:1.4,closeTau:2.2},   // min%RH=봉오리, max%RH=만개 / 시정수(초)
+ temperature:{base:25.0,stops:[25,26.5,27.8,28.5,29.2,30],tau:.6}, // 고정 절대온도 25–30°C
+ touch:{impulse:1.0},                                 // 흔들림 세기
+ stages:[.08,.30,.55,.82],
+ stageNames:[["CLOSED BUD","꽃봉오리"],["OPENING","개화"],["HALF BLOOM","반개"],["NEARLY FULL","만개 직전"],["FULL BLOOM","만개"]],
+ palette:{
+  cool:"#93C8F4", periwinkle:"#A5ACEF", neutral:"#C4B2EB", ivory:"#F5E8C8", gold:"#F2CE8D", warm:"#E7ADB9",
+  coolA:"#5B9BE2", periwinkleA:"#717CD9", neutralA:"#9479D2", ivoryA:"#D7BC88", goldA:"#D9A85A", warmA:"#C9779B",
+  coolC:"#C9F0FF", periwinkleC:"#D9E3FF", neutralC:"#E9DDFF", ivoryC:"#FFF5DE", goldC:"#FFF0C8", warmC:"#FFD9DF",
+  coolX:"#82BDF3", periwinkleX:"#A7A3F7", neutralX:"#B6A0EC", ivoryX:"#E9D6B6", goldX:"#F0D29B", warmX:"#D5A4C7"
+ }
+};
+/* ===================================================================== */
+const $=s=>document.querySelector(s),P=new URLSearchParams(location.search);
+const clamp=(x,a=0,b=1)=>Math.min(b,Math.max(a,x)),mix=(a,b,t)=>a+(b-a)*t,sm=t=>t*t*(3-2*t);
+const S={mode:P.get('mode')||'live',sock:'closed',seen:0,temp:null,tempBase:null,tempColor:null,hum:null,lamp:null,count:null,touching:false,lastTouch:null};
+const D={hum:45,temp:CFG.temperature.base,lamp:false,count:0};
+if(P.has('kiosk'))document.body.classList.add('kiosk');
+const Q=[];const at=(d,f)=>Q.push([performance.now()/1000+d,f]);
+
+/* ---------- 데이터 계층 ---------- */
+let ws, generation=0, cloudStamp=0, pending=false, controlCode='';
+const cloud=window.BLOOM_CLOUD||{};
+const cloudReady=Boolean(cloud.url && cloud.key);
+const localPage=location.protocol==='file:' || location.protocol==='http:';
+const useCloud=cloudReady && !localPage;
+function headers(){return {apikey:cloud.key,'Content-Type':'application/json'};}
+async function api(path,options={}){
+ const r=await fetch(cloud.url+'/rest/v1/'+path,{...options,headers:headers(),cache:'no-store',signal:AbortSignal.timeout(4500)});
+ if(!r.ok)throw new Error((await r.json().catch(()=>({}))).message||'HTTP '+r.status);
+ return r.json();
+}
+function connect(){
+ if(S.mode!=='live')return;
+ const g=generation;
+ if(useCloud){
+  async function poll(){
+   if(g!==generation||S.mode!=='live')return;
+   try{
+    const rows=await api('lumen_state?id=eq.1&select=payload');
+    if(g!==generation)return;
+    S.sock='open';const d=rows[0]?.payload;
+    if(d&&Number.isFinite(d.timestamp)&&Math.abs(Date.now()-d.timestamp)<CFG.ws.staleMs&&d.timestamp!==cloudStamp){cloudStamp=d.timestamp;ingest(d);}
+   }catch(e){if(g===generation)S.sock='closed';}
+   if(g===generation)setTimeout(poll,400);
+  }poll();return;
+ }
+ if(!localPage){S.sock='closed';return;}
+ try{ws=new WebSocket(CFG.ws.url||`ws://${location.hostname||'localhost'}:${CFG.ws.port}`);}catch(e){return setTimeout(()=>{if(g===generation)connect()},2500)}
+ ws.onopen=()=>{if(g===generation)S.sock='open'};
+ ws.onmessage=e=>{try{if(g===generation){const d=JSON.parse(e.data);if(!d.timestamp||Math.abs(Date.now()-d.timestamp)<CFG.ws.staleMs)ingest(d)}}catch(_){}};
+ ws.onclose=()=>{if(g===generation){S.sock='closed';setTimeout(()=>{if(g===generation)connect()},2000)}};
+ ws.onerror=()=>ws.close();
+}
+async function controlLamp(){
+ if(pending||!cloudReady||S.mode!=='live'||linkState()[1]!=='CONNECTED'||S.lamp==null)return;
+ const desired=!S.lamp;pending=true;
+ try{
+  const request=code=>api('rpc/lumen_request',{method:'POST',body:JSON.stringify({p_on:desired,p_code:code})});
+  try{await request('');}
+  catch(e){
+   if(e.message!=='Exhibition control is closed')throw e;
+   if(!controlCode){controlCode=(prompt('전시 조명 제어 코드')||'').trim();if(!controlCode)return;}
+   await request(controlCode);
+  }
+  const until=Date.now()+9000;
+  while(Date.now()<until&&S.lamp!==desired&&S.mode==='live')await new Promise(r=>setTimeout(r,120));
+  if(S.lamp!==desired)alert('조명 응답을 받지 못했습니다. Arduino 연결을 확인해 주세요.');
+ }catch(e){controlCode='';alert('조명 제어 실패: '+e.message);}
+ finally{pending=false;}
+}
+function ingest(d){
+ if(typeof d.temperature!=='number'&&typeof d.humidity!=='number'&&d.touchCount==null)return;
+ S.seen=performance.now();
+ S.temp=typeof d.temperature==='number'?d.temperature:S.temp;
+ // 이전 펌웨어와의 호환용 메타데이터. 색상은 실제 온도와 고정 범위로 계산.
+ if(Object.prototype.hasOwnProperty.call(d,'tempBase')) S.tempBase=Number.isFinite(d.tempBase)?d.tempBase:null;
+ if(Object.prototype.hasOwnProperty.call(d,'tempColor')) S.tempColor=Number.isFinite(d.tempColor)?clamp(d.tempColor):null;
+ S.hum=typeof d.humidity==='number'?d.humidity:S.hum;
+ S.lamp=d.lampOn==null?S.lamp:!!d.lampOn;
+ S.touching=!!d.touch;
+ if(d.touchCount!=null){
+  if(S.count!==null&&d.touchCount>S.count){S.lastTouch=Date.now();kick();}   // 새 이벤트 번호일 때만
+  S.count=d.touchCount;
+ }
+}
+function setMode(m){generation++;cloudStamp=0;S.mode=m;if(ws){try{ws.onclose=null;ws.close()}catch(_){}}S.sock='closed';S.seen=0;
+ if(m==='live'){S.temp=S.tempBase=S.tempColor=S.hum=S.lamp=S.count=null;connect()}$('#modeLbl').textContent=m.toUpperCase();$('#modeBtn').textContent='MODE / '+m.toUpperCase();}
+function linkState(){
+ if(S.mode==='demo')return['ok','DEMO','센서가 아닌 시뮬레이션 값'];
+ if(S.sock!=='open')return['warn','BRIDGE OFFLINE',useCloud?'Supabase 미연결':'WebSocket 미연결'];
+ if(!S.seen||performance.now()-S.seen>CFG.ws.staleMs)return['warn','NO SENSOR SIGNAL','브리지 연결됨 / 아두이노 데이터 없음'];
+ return['ok','CONNECTED',useCloud?'LIVE / Supabase':'LIVE / USB Serial'];
+}
+
+/* ---------- 셰이더 ---------- */
+const VS=`
+uniform float uTime,uLen,uWid,uAlpha,uKappa,uCup,uBulge,uRuf,uSeed,uSkew,uFl,uCurl,uAsym;
+varying float vU,vV;varying vec3 vN,vP;
+float prof(float u){return pow(sin(3.14159*pow(clamp(u,0.,1.),.62)),.85)*(.55+.45*smoothstep(0.,.5,u));}
+vec3 P(float u,float v){
+ u=clamp(u,0.,1.);
+ float k=abs(uKappa)<1e-3?1e-3:uKappa,th=uAlpha+k*u;
+ float r=uLen*(cos(uAlpha)-cos(th))/k+uBulge*sin(3.14159*u);
+ float y=uLen*(sin(th)-sin(uAlpha))/k;
+ float w=prof(u),lat=v*w*uWid*(1.+uAsym*v),edge=v*v;
+ vec2 n=vec2(cos(th),-sin(th));
+ float off=-uCup*lat*lat,tz=smoothstep(.55,1.,u);
+ off+=uRuf*edge*w*(sin(u*8.+v*2.5+uSeed*6.283)+.55*sin(u*17.+v*5.+uSeed*13.)*tz);
+ off+=uCurl*pow(u,3.)*(.35+edge);
+ off+=uFl*u*u*(.3+edge)*sin(uTime*5.-u*5.+uSeed*9.);
+ lat+=uSkew*sin(3.14159*u)+uFl*.35*u*sin(uTime*4.+uSeed*5.);
+ return vec3(r+off*n.x,y+off*n.y,lat);
+}
+void main(){
+ vU=uv.y;vV=uv.x*2.-1.;float e=.012;
+ vec3 p0=P(vU,vV);
+ vec3 n=cross(P(vU+e,vV)-P(vU-e,vV),P(vU,vV+e)-P(vU,vV-e));
+ float l=length(n);n=l>1e-7?n/l:vec3(0.,0.,1.);
+ vN=normalize(normalMatrix*n);
+ vec4 mv=modelViewMatrix*vec4(p0,1.);vP=mv.xyz;
+ gl_Position=projectionMatrix*mv;
+}`;
+const FS=`
+uniform vec3 uTint,uTint2,uCore,uAlt,uBase;uniform float uGlow,uKind,uSeed;
+varying float vU,vV;varying vec3 vN,vP;
+void main(){
+ vec3 V=normalize(-vP),N=normalize(vN);
+ float ndv=abs(dot(N,V)),rim=pow(1.-ndv,2.2),av=abs(vV);
+ float d1=abs(fract(vV*7.+.5)-.5),v1=1.-smoothstep(0.,.045,d1);
+ float d2=abs(fract((vV+sin(vU*5.+uSeed*6.)*.035)*22.+.5)-.5),v2=(1.-smoothstep(0.,.09,d2))*.4;
+ float d3=abs(fract(vU*26.+av*5.+uSeed*3.)-.5),v3=(1.-smoothstep(0.,.1,d3))*.16*smoothstep(.15,.7,av);
+ float mid=1.-smoothstep(0.,.022,av);
+ float vn=max(max(max(v1*.65,v2),v3),mid*.9)*(1.-vU*.3)*smoothstep(0.,.08,vU);
+ float tex=.5+.5*sin(vU*46.+vV*17.+sin(vV*11.+uSeed*20.)*2.);
+ vec3 w3=.5+.5*cos(6.2832*(ndv*1.1+vU*.45+vV*.12+vec3(0.,.33,.67)));
+ vec3 opal=(uTint*w3.x+uTint2*w3.y+uAlt*w3.z)/(w3.x+w3.y+w3.z);
+ vec3 col=mix(uCore,uTint,smoothstep(0.,.45,vU));
+ col=mix(col,uTint2,clamp(smoothstep(.5,1.,vU)*.7+rim*.35,0.,1.));
+ col=mix(col,opal,.65);
+ col=mix(col,uCore,vn*.4);
+ float g=pow(1.-vU,2.2)*uGlow;
+ col+=uCore*g*.35;
+ vec3 lf=mix(uBase,opal*.8,.4);lf=mix(lf,uCore*.9,vn*.35);
+ col=mix(col,lf,uKind);
+ float a=.07+rim*.5+vn*.3+tex*.04+mix(g*.5,0.,uKind)+smoothstep(.82,1.,av)*.12;
+ float lum=dot(col,vec3(.299,.587,.114));col=mix(vec3(lum),col,1.4);gl_FragColor=vec4(col*1.2,clamp(a,0.,1.));
+}`;
+const SVS=`varying vec3 vN,vP,vW;void main(){vW=position;vN=normalize(normalMatrix*normal);vec4 m=modelViewMatrix*vec4(position,1.);vP=m.xyz;gl_Position=projectionMatrix*m;}`;
+const SFS=`uniform vec3 uTint,uTint2,uBase,uCore;varying vec3 vN,vP,vW;
+void main(){vec3 V=normalize(-vP);float d=abs(dot(normalize(vN),V)),r=pow(1.-d,1.8),c=pow(d,3.);
+float t=smoothstep(-2.8,1.4,vW.y),fib=.5+.5*sin(vW.y*38.+vW.x*3.);
+vec3 col=mix(uBase,mix(uTint,uTint2,.4),.45+.4*t);col=mix(col,uCore,c*.4);
+gl_FragColor=vec4(col*1.35,clamp(.08+r*.55+c*.22+fib*.04,0.,1.));}`;
+
+/* ---------- 씬 ---------- */
+const canvas=$('#gl');
+const renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:true,powerPreference:'high-performance'});
+renderer.setPixelRatio(Math.min(devicePixelRatio,innerWidth<820?1.75:2));
+const scene=new THREE.Scene(),cam=new THREE.PerspectiveCamera(30,1,.1,60);
+const U={uTime:{value:0},uTint:{value:new THREE.Color(CFG.palette.cool)},uTint2:{value:new THREE.Color(CFG.palette.coolA)},uCore:{value:new THREE.Color(CFG.palette.coolC)},uAlt:{value:new THREE.Color(CFG.palette.coolX)},uGlow:{value:.9},uBase:{value:new THREE.Color('#9fb3ad')}};
+function mkMat(o){
+ return new THREE.ShaderMaterial({vertexShader:VS,fragmentShader:FS,transparent:true,depthWrite:false,side:THREE.DoubleSide,blending:THREE.AdditiveBlending,
+ uniforms:{uTime:U.uTime,uTint:U.uTint,uTint2:U.uTint2,uCore:U.uCore,uAlt:U.uAlt,uGlow:U.uGlow,uBase:U.uBase,
+ uLen:{value:o.len},uWid:{value:o.wid},uAlpha:{value:0},uKappa:{value:0},uCup:{value:0},uBulge:{value:0},uRuf:{value:o.ruf},uSeed:{value:o.seed},uSkew:{value:o.skew||0},uFl:{value:0},uKind:{value:o.kind||0},uCurl:{value:0},uAsym:{value:o.asym||0}}});
+}
+let sd=7;const rnd=()=>{sd=(sd*16807)%2147483647;return(sd-1)/2147483646};
+const gPet=new THREE.PlaneGeometry(1,1,18,30),gLeaf=new THREE.PlaneGeometry(1,1,10,20);
+const head=new THREE.Group();scene.add(head);
+
+/* 꽃잎 7장: 크기·비대칭·곡률·말림이 모두 다름 */
+const AZ=[0,48,121,176,233,292,336],DELAY=[0,.08,.16,.1,.42,.5,.56];
+const petals=AZ.map((a,i)=>{
+ const inner=i>=4;
+ const len=inner?1.05+rnd()*.25:1.2+rnd()*.5,wid=inner?.38+rnd()*.14:.42+rnd()*.26;
+ const m=mkMat({len,wid,ruf:.05+rnd()*.07,seed:rnd(),skew:(rnd()-.5)*.2,asym:(rnd()-.5)*.5});
+ const mesh=new THREE.Mesh(gPet,m);mesh.rotation.y=(a+(rnd()-.5)*16)*Math.PI/180;mesh.frustumCulled=false;head.add(mesh);
+ return{m,mesh,d:DELAY[i],ac:.03+rnd()*.07,ao:inner?.4+rnd()*.4:.55+rnd()*.5,kc:-.2-rnd()*.1,ko:inner?.7+rnd()*.6:.5+rnd()*.6,
+  cc:1.4+rnd()*.4,co:.4+rnd()*.5,bc:.3,curl:.1+rnd()*.22,f:0,fv:0};
+});
+/* 수술·암술: 휘어진 필라멘트 + 길쭉한 꽃밥 + 3갈래 암술머리 */
+const stMat=new THREE.MeshBasicMaterial({color:CFG.palette.coolC,transparent:true,opacity:.7,blending:THREE.AdditiveBlending,depthWrite:false});
+const anMat=new THREE.MeshBasicMaterial({color:CFG.palette.coolC,transparent:true,opacity:.9,blending:THREE.AdditiveBlending,depthWrite:false});
+const gAn=new THREE.SphereGeometry(.03,8,6);
+const stamens=[0,1,2,3,4,5,6].map(i=>{
+ const g=new THREE.Group(),pis=i===6,L=pis?1.2:.8+rnd()*.2,bend=pis?.05:.08+rnd()*.1;g.position.y=.1;
+ const cur=new THREE.CatmullRomCurve3([new THREE.Vector3(0,0,0),new THREE.Vector3(bend*.3,L*.5,0),new THREE.Vector3(bend,L,0)]);
+ g.add(new THREE.Mesh(new THREE.TubeGeometry(cur,10,pis?.009:.005,5,false),stMat));
+ if(pis){for(let k=0;k<3;k++){const b=new THREE.Mesh(gAn,stMat);b.scale.setScalar(.6);b.position.set(bend+Math.cos(k*2.09)*.03,L+.02,Math.sin(k*2.09)*.03);g.add(b)}}
+ else{const a=new THREE.Mesh(gAn,anMat);a.position.set(bend,L,0);a.scale.set(1,2.4,1);a.rotation.z=-bend*1.5;g.add(a)}
+ head.add(g);return{g,az:i*.9+rnd(),sp:pis?.12:.3+rnd()*.35};
+});
+
+/* 줄기 */
+const N=20,SL=.2,RAD=8,BASEY=-2.8;
+const tz=new Float32Array(N+1),oz=new Float32Array(N+1),tx=new Float32Array(N+1),ox=new Float32Array(N+1);
+const pts=Array.from({length:N+1},()=>new THREE.Vector3()),dirs=Array.from({length:N},()=>new THREE.Vector3());
+const stat=Array.from({length:N+1},(_,i)=>.022*Math.sin(i/N*Math.PI*1.2+.3)+.004);
+const sg=new THREE.BufferGeometry(),sp=new Float32Array((N+1)*RAD*3),sn=new Float32Array(sp.length),si=[];
+for(let i=0;i<N;i++)for(let j=0;j<RAD;j++){const a=i*RAD+j,b=i*RAD+(j+1)%RAD,c=(i+1)*RAD+j,d=(i+1)*RAD+(j+1)%RAD;si.push(a,c,b,b,c,d)}
+sg.setAttribute('position',new THREE.BufferAttribute(sp,3));sg.setAttribute('normal',new THREE.BufferAttribute(sn,3));sg.setIndex(si);
+const stem=new THREE.Mesh(sg,new THREE.ShaderMaterial({vertexShader:SVS,fragmentShader:SFS,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,uniforms:{uTint:U.uTint,uTint2:U.uTint2,uCore:U.uCore,uBase:U.uBase}}));
+stem.frustumCulled=false;scene.add(stem);
+/* 잎 3장 */
+const leaves=[{j:5,az:20,len:1.7,wid:.3},{j:9,az:200,len:1.45,wid:.28},{j:13,az:110,len:1.1,wid:.24}].map((o,i)=>{
+ const m=mkMat({len:o.len,wid:o.wid,ruf:.03,seed:rnd(),kind:1});m.uniforms.uAlpha.value=.55;m.uniforms.uKappa.value=1.3;m.uniforms.uCup.value=.9;
+ const mesh=new THREE.Mesh(gLeaf,m);mesh.frustumCulled=false;scene.add(mesh);
+ return{...o,m,mesh,lx:0,lz:0,vx:0,vz:0,i};
+});
+
+/* ---------- 터치: 부드럽게 시작해 잦아드는 부위별 임펄스 ---------- */
+const R=[],ramp=(dur,fn)=>R.push({rem:dur,dur,fn});
+function kick(){
+ const sg_=Math.random()<.5?-1:1,dz=sg_*(.8+Math.random()*.2),dx=(Math.random()-.5)*.8,A=CFG.touch.impulse*.17;
+ ramp(.7,f=>{for(let j=1;j<N;j++){const w=Math.pow(j/(N-1),1.3);oz[j]+=dz*A*w*.9*f;ox[j]+=dx*A*w*.9*f}});
+ leaves.forEach((l,i)=>{const lz=dz*(Math.random()<.7?1:-1)*A,lx=(Math.random()-.5)*1.2*A;
+  at(.18+.22*i+Math.random()*.12,()=>ramp(.7,f=>{l.vz+=lz*f;l.vx+=lx*f}))});
+ petals.forEach((p,i)=>{const pv=(Math.random()<.5?-1:1)*(.7+Math.random()*.6)*A;
+  at(.22+.1*i+Math.random()*.18,()=>ramp(.7,f=>{p.fv+=pv*f}))});
+ fxTouch();
+}
+
+/* ---------- 색: 꽃잎 표면·내부·맥·중심·잎·줄기가 함께 변함 ---------- */
+const c1=new THREE.Color(),c2=new THREE.Color(),pal=CFG.palette;
+const tempKeys=['cool','periwinkle','neutral','ivory','gold','warm'];
+function tempPosition(t){
+ if(!Number.isFinite(t))return 0;
+ const d=t,ds=CFG.temperature.stops;
+ if(d<=ds[0])return 0;
+ if(d>=ds[ds.length-1])return 1;
+ for(let i=0;i<ds.length-1;i++)if(d<=ds[i+1]){
+  const lo=ds[i],hi=ds[i+1];
+  return (i+clamp((d-lo)/(hi-lo)))/(ds.length-1);
+ }
+ return 1;
+}
+function lerpPalette(k,t){
+ const p=clamp(t)*(tempKeys.length-1),i=Math.min(Math.floor(p),tempKeys.length-2);
+ return c1.set(pal[tempKeys[i]+k]).lerp(c2.set(pal[tempKeys[i+1]+k]),p-i);
+}
+function setTint(t){
+ const L=k=>lerpPalette(k,t);
+ U.uTint.value.copy(L(''));U.uTint2.value.copy(L('A'));U.uCore.value.copy(L('C'));U.uAlt.value.copy(L('X'));
+ U.uBase.value.set('#8fa8a2').lerp(U.uTint.value,.45);stMat.color.copy(U.uCore.value);anMat.color.copy(U.uCore.value);
+}
+
+/* ---------- 터치 순간 꽃가루 효과 (index_fx.html) ---------- */
+const FXV=`attribute float aSize,aAlpha,aKind,aRot;attribute vec3 aColor;uniform float uScale;varying float vA,vK,vR;varying vec3 vC;
+void main(){vA=aAlpha;vK=aKind;vR=aRot;vC=aColor;vec4 mv=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatrix*mv;gl_PointSize=max(1.,aSize*uScale/-mv.z);}`;
+const FXF=`varying float vA,vK,vR;varying vec3 vC;
+void main(){vec2 p=gl_PointCoord-.5;if(vK>.5){float c=cos(vR),s=sin(vR);p=vec2(c*p.x+s*p.y,-s*p.x+c*p.y);p.x*=2.4;}
+float a=smoothstep(1.,.15,length(p)*2.)*vA;if(a<.004)discard;gl_FragColor=vec4(vC,a);}`;
+function mkPts(n){
+ const g=new THREE.BufferGeometry(),A={};
+ [['position',3],['aColor',3],['aSize',1],['aAlpha',1],['aKind',1],['aRot',1]].forEach(([k,z])=>{A[k]=new Float32Array(n*z);g.setAttribute(k,new THREE.BufferAttribute(A[k],z))});
+ const m=new THREE.ShaderMaterial({vertexShader:FXV,fragmentShader:FXF,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,uniforms:{uScale:{value:800}}});
+ const p=new THREE.Points(g,m);p.frustumCulled=false;scene.add(p);return{g,A,m,n};
+}
+const fx={lastBurst:-9};
+const fV=new THREE.Vector3(),fH=new THREE.Vector3(),fC=new THREE.Color();
+const bur=mkPts(40),bs=Array.from({length:40},()=>({age:9,life:1,vx:0,vy:0,vz:0,pk:0,rv:0}));
+function emit(x,y,z,vx,vy,vz,life,size,pk,kind,col){
+ const i=bs.findIndex(b=>b.age>=b.life);if(i<0)return;
+ Object.assign(bs[i],{age:0,life,vx,vy,vz,pk,rv:(Math.random()-.5)*2});
+ const A=bur.A;A.position.set([x,y,z],i*3);A.aSize[i]=size;A.aKind[i]=kind;A.aRot[i]=Math.random()*6.28;A.aColor.set([col.r,col.g,col.b],i*3);
+}
+function tipWorld(p,u){
+ const q=p.m.uniforms,al=q.uAlpha.value,L=q.uLen.value;let k=q.uKappa.value;if(Math.abs(k)<1e-3)k=1e-3;
+ const th=al+k*u,r=L*(Math.cos(al)-Math.cos(th))/k+q.uBulge.value*Math.sin(Math.PI*u),y=L*(Math.sin(th)-Math.sin(al))/k,f=p.mesh.rotation.y;
+ return head.localToWorld(fV.set(r*Math.cos(f),y,-r*Math.sin(f)));
+}
+function fxTouch(){
+ const ts=performance.now()/1000;if(ts-fx.lastBurst<.45)return;fx.lastBurst=ts;
+ head.updateMatrixWorld(true);fH.set(0,.45,0);head.localToWorld(fH);
+ const n=innerWidth<820?9:14;
+ for(let i=0;i<n;i++){
+  const tip=i%3!==0;
+  if(tip)tipWorld(petals[(Math.random()*petals.length)|0],.9);else{fV.set((Math.random()-.5)*.2,.3+Math.random()*.5,(Math.random()-.5)*.2);head.localToWorld(fV)}
+  const dx=fV.x-fH.x+(Math.random()-.5)*.3,dy=fV.y-fH.y+(Math.random()-.5)*.2,dz=fV.z-fH.z+(Math.random()-.5)*.3,l=Math.hypot(dx,dy,dz)||1,sp=.1+Math.random()*.22,frag=tip&&Math.random()<.4;
+  fC.copy(U.uCore.value).lerp(U.uTint.value,Math.random()*.7);
+  emit(fV.x,fV.y,fV.z,dx/l*sp,dy/l*sp+.04,dz/l*sp,.8+Math.random()*.4,frag?.05:.014+Math.random()*.014,frag?.34:.5,frag?1:0,fC);
+ }
+}
+function fxUpdate(dt){
+ const sc=canvas.height/(2*Math.tan(cam.fov*Math.PI/360));bur.m.uniforms.uScale.value=sc;
+ const B=bur.A;
+ for(let i=0;i<bur.n;i++){
+  const b=bs[i];
+  if(b.age>=b.life){B.aAlpha[i]=0;continue}
+  b.age+=dt;const u=b.age/b.life,j=i*3,dr=Math.exp(-dt*1.8);
+  b.vx*=dr;b.vy=b.vy*dr+dt*.03;b.vz*=dr;
+  B.position[j]+=b.vx*dt;B.position[j+1]+=b.vy*dt;B.position[j+2]+=b.vz*dt;B.aRot[i]+=b.rv*dt;
+  B.aAlpha[i]=u>=1?0:b.pk*Math.sin(Math.min(1,u*8)*1.5708)*Math.pow(1-u,1.6);
+ }
+ ['position','aAlpha','aRot','aSize','aKind','aColor'].forEach(k=>bur.g.attributes[k].needsUpdate=true);
+}
+
+/* ---------- 루프 ---------- */
+let open=0,tcur=0,last=performance.now(),visible=true,uiT=0;
+const UP=new THREE.Vector3(0,1,0),qa=new THREE.Quaternion(),qb=new THREE.Quaternion(),qt=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1,0,0),.42),qd=new THREE.Quaternion(),eu=new THREE.Euler();
+const B1=new THREE.Vector3(),B2=new THREE.Vector3(),Z=new THREE.Vector3(0,0,1);
+function frame(now){
+ requestAnimationFrame(frame);
+ if(!visible||document.hidden){last=now;return}
+ const dt=Math.min(.05,(now-last)/1000);last=now;const t=now/1000;U.uTime.value=t;
+ for(let i=Q.length-1;i>=0;i--)if(Q[i][0]<=now/1000){Q[i][1]();Q.splice(i,1)}
+ for(let i=R.length-1;i>=0;i--){const r=R[i],d=Math.min(dt,r.rem);r.fn(d/r.dur);r.rem-=d;if(r.rem<=1e-6)R.splice(i,1)}
+ if(S.mode==='demo'){S.temp=D.temp;S.hum=D.hum;S.lamp=D.lamp;S.count=D.count}
+ const ok=S.mode==='demo'||linkState()[1]==='CONNECTED';
+ let ot=open,tt=tcur;
+ if(ok&&S.hum!=null)ot=clamp((S.hum-CFG.humidity.min)/(CFG.humidity.max-CFG.humidity.min));
+ if(ok&&S.temp!=null)tt=tempPosition(S.temp);
+ open+=(ot-open)*(1-Math.exp(-dt/(ot>open?CFG.humidity.openTau:CFG.humidity.closeTau)));
+ tcur+=(tt-tcur)*(1-Math.exp(-dt/CFG.temperature.tau));
+ setTint(tcur);
+ /* 꽃잎 */
+ for(const p of petals){
+  p.fv+=(-16*p.f-6*p.fv)*dt;p.f+=p.fv*dt;
+  const e=sm(clamp((open*1.6-p.d)/.9)),u=p.m.uniforms;
+  u.uAlpha.value=mix(p.ac,p.ao,e)+p.f*.18;u.uKappa.value=mix(p.kc,p.ko,e);u.uCup.value=mix(p.cc,p.co,e);
+  u.uBulge.value=mix(p.bc,0,Math.pow(e,.8));u.uCurl.value=p.curl*e;u.uFl.value=p.f+.012*Math.sin(t*1.3+p.m.uniforms.uSeed.value*20);
+ }
+ for(const s of stamens){const e=sm(clamp(open*1.3-.15));s.g.rotation.set(0,s.az,0);s.g.rotateZ(mix(.02,s.sp,e)+.03*Math.sin(t+s.az))}
+ /* 줄기 */
+ for(let j=1;j<N;j++){const w=Math.pow(j/(N-1),1.3),k=8+(1-w)*12,c=1.6*Math.sqrt(k);
+  oz[j]+=(-k*tz[j]-c*oz[j]+.25*w*Math.sin(t*.6+j*.25))*dt;tz[j]+=oz[j]*dt;
+  ox[j]+=(-k*tx[j]-c*ox[j]+.18*w*Math.sin(t*.5+j*.3+1.7))*dt;tx[j]+=ox[j]*dt}
+ let a=0,b=0;pts[0].set(0,BASEY,0);
+ for(let i=0;i<N;i++){a+=stat[i]+tz[i];b+=tx[i];dirs[i].set(Math.sin(a)*Math.cos(b),Math.cos(a)*Math.cos(b),Math.sin(b));pts[i+1].copy(pts[i]).addScaledVector(dirs[i],SL)}
+ for(let i=0;i<=N;i++){const T=dirs[Math.min(i,N-1)];B1.crossVectors(T,Z).normalize();B2.crossVectors(T,B1);const r=.05*(1-i/N*.55)+.012;
+  for(let j=0;j<RAD;j++){const th=j/RAD*6.2832,c=Math.cos(th),s=Math.sin(th),o=(i*RAD+j)*3;
+   const nx=B1.x*c+B2.x*s,ny=B1.y*c+B2.y*s,nz=B1.z*c+B2.z*s;
+   sp[o]=pts[i].x+nx*r;sp[o+1]=pts[i].y+ny*r;sp[o+2]=pts[i].z+nz*r;sn[o]=nx;sn[o+1]=ny;sn[o+2]=nz}}
+ sg.attributes.position.needsUpdate=sg.attributes.normal.needsUpdate=true;
+ /* 잎 */
+ for(const l of leaves){
+  l.vz+=(-4.5*l.lz-3.2*l.vz+.5*Math.sin(t*.9+l.i*2))*dt;l.lz+=l.vz*dt;
+  l.vx+=(-4.5*l.lx-3.2*l.vx+.4*Math.sin(t*.7+l.i*3))*dt;l.lx+=l.vx*dt;
+  l.mesh.position.copy(pts[l.j]);qa.setFromUnitVectors(UP,dirs[l.j-1]);
+  qb.setFromAxisAngle(UP,l.az*Math.PI/180);eu.set(l.lx,0,l.lz);qd.setFromEuler(eu);
+  l.mesh.quaternion.copy(qa).multiply(qb).multiply(qd);
+  l.m.uniforms.uFl.value=.02+Math.min(.12,Math.abs(l.vz)*.06+Math.abs(l.lz)*.12);
+ }
+ head.position.copy(pts[N]);qa.setFromUnitVectors(UP,dirs[N-1]);head.quaternion.copy(qa).multiply(qt);
+ fxUpdate(dt);
+ renderer.render(scene,cam);
+ uiT+=dt;if(uiT>.12){uiT=0;ui(ok)}
+}
+requestAnimationFrame(frame);
+
+/* ---------- UI ---------- */
+
+/* Presentation only. No writes to the sensor, serial bridge or cloud. */
+function updateOpticalField(has){
+ const col=U.uTint.value;
+ const live=$('#live');
+ live.style.setProperty('--field-rgb',`${Math.round(col.r*255)},${Math.round(col.g*255)},${Math.round(col.b*255)}`);
+ live.style.setProperty('--field-level',(.12+(has&&S.lamp?.045:0)+open*.035).toFixed(3));
+}
+
+const ticks=[...document.querySelectorAll('.ticks i')],humBar=$('#humBar');
+CFG.stages.forEach(s=>{const k=document.createElement('div');k.className='tk';k.style.left=s*100+'%';humBar.appendChild(k)});
+const proj=new THREE.Vector3();
+function scr(v){proj.copy(v).project(cam);const r=canvas.getBoundingClientRect();return[(proj.x*.5+.5)*r.width,(-proj.y*.5+.5)*r.height]}
+// Presentation only. Store observed lamp states, not outgoing control requests.
+const lampHistory=[];
+let lampHistoryGeneration=-1,lampHistoryLast=-Infinity;
+function recordLampHistory(now,value,epoch){
+ if(lampHistoryGeneration!==epoch){lampHistory.length=0;lampHistoryGeneration=epoch;lampHistoryLast=-Infinity;}
+ const previous=lampHistory[lampHistory.length-1];
+ // Do not interpolate a state through periods when the page was not observing it.
+ if(previous&&previous.value!==null&&now-lampHistoryLast>2000){
+  lampHistory.push({time:lampHistoryLast,value:null});
+ }
+ const tail=lampHistory[lampHistory.length-1];
+ if(!tail||tail.value!==value)lampHistory.push({time:now,value});
+ lampHistoryLast=now;
+ const cutoff=now-60000;
+ while(lampHistory.length>1&&lampHistory[1].time<=cutoff)lampHistory.shift();
+}
+function lampHistoryPath(now){
+ const cutoff=now-60000,x=t=>30+270*clamp((t-cutoff)/60000),y=v=>v?17:65;
+ let path='',end=null;
+ for(let i=0;i<lampHistory.length;i++){
+  const p=lampHistory[i],next=lampHistory[i+1];
+  if(p.value===null){end=null;continue;}
+  const a=x(p.time),b=x(next?next.time:now),h=y(p.value);
+  path+=(end?`L${a.toFixed(2)} ${h}`:`M${a.toFixed(2)} ${h}`)+`H${b.toFixed(2)}`;
+  end={x:b,y:h};
+ }
+ return {path,end};
+}
+function updateLampHistory(has){
+ const now=performance.now(),value=has&&S.lamp!=null?Boolean(S.lamp):null;
+ recordLampHistory(now,value,generation);
+ const {path,end}=lampHistoryPath(now),dot=$('#lampHistoryPoint');
+ $('#lampHistoryLine').setAttribute('d',path);
+ dot.setAttribute('visibility',value!==null&&end?'visible':'hidden');
+ if(end){dot.setAttribute('cx',end.x);dot.setAttribute('cy',end.y);}
+ $('#lampHistoryMode').textContent=S.mode==='demo'?'DEMO / 60s':'최근 60초';
+ $('#lampHistoryEmpty').textContent=value===null?(path?'신호 대기 중':'연결 대기 중'):'';
+}
+
+function ui(ok){
+ let k=0;CFG.stages.forEach((s,i)=>{if(open>s)k=i+1});
+ $('#stName').firstChild.nodeValue=CFG.stageNames[k][0];$('#stKo').textContent=CFG.stageNames[k][1];
+ $('#stIdx').textContent=`${k+1}/5`;ticks.forEach((t,i)=>t.classList.toggle('on',i<=k));
+ const[ls,lt,lsub]=linkState();$('#dot').className='dot '+ls;$('#linkTxt').textContent=lt;$('#linkSub').textContent=lsub;
+ const has=S.mode==='demo'||ls==='ok';
+ updateOpticalField(has);
+ updateLampHistory(has);
+ $('#humV').textContent=has&&S.hum!=null?S.hum.toFixed(1):'—';
+ $('#tempV').textContent=has&&S.temp!=null?S.temp.toFixed(1):'—';
+ humBar.firstChild.style.width=(has?open*100:0)+'%';$('#tempM').style.left=(has?tcur*100:0)+'%';
+ $('#tempM').parentElement.title='온도 색상 범위 25–30°C';
+ $('#touchV').disabled=!(cloudReady&&S.mode==='live'&&has&&S.lamp!=null)||pending;
+ $('#touchV').textContent=pending?'WAIT…':!has||S.lamp==null?'—':(S.lamp?'LAMP ON':'LAMP OFF');
+ $('#touchSub').textContent=!has||S.count==null?'':`INPUTS ${S.count}${S.touching?' / ACTIVE':''}${S.lastTouch?' / '+new Date(S.lastTouch).toTimeString().slice(0,8):''}`;
+ document.documentElement.style.setProperty('--accent','#'+U.uTint.value.getHexString());
+ if(innerWidth>820)leaders();
+}
+function leaders(){
+ const cells=[...document.querySelectorAll('.strip .cell')],r=canvas.getBoundingClientRect();
+ const tops=cells.map(c=>c.getBoundingClientRect().top-r.top),xs=cells.map(c=>c.getBoundingClientRect().left-r.left+12);
+ const A=[scr(pts[11]),scr(head.localToWorld(new THREE.Vector3(.1,.9,.2))),scr(head.localToWorld(new THREE.Vector3(.6,.8,.1)))],ci=[1,2,3];
+ A.forEach((p,i)=>{const c=ci[i];$('#L'+(i+1)).setAttribute('d',`M${p[0]} ${p[1]} H${xs[c]} V${tops[c]}`);
+  const o=$('#C'+(i+1));o.setAttribute('cx',p[0]);o.setAttribute('cy',p[1]);const tx_=$('#T'+(i+1));tx_.setAttribute('x',p[0]+9);tx_.setAttribute('y',p[1]-8)});
+}
+/* ---------- 레이아웃 ---------- */
+function resize(){
+ const w=$('#live').clientWidth,h=$('#live').clientHeight,asp=w/h;renderer.setSize(w,h,false);cam.aspect=asp;
+ const mob=asp<.8,needH=mob?3.85:4.7,needW=mob?2.5:2.65,tan=Math.tan(cam.fov*Math.PI/360);
+ const dist=Math.max(needH,needW/asp)/(2*tan),lookY=mob?.25:.75;
+ cam.position.set(0,lookY+.45,dist);cam.lookAt(0,lookY,0);cam.updateProjectionMatrix();
+}
+addEventListener('resize',resize);resize();
+new IntersectionObserver(e=>visible=e[0].isIntersecting).observe($('#live'));
+document.querySelectorAll('.slot').forEach(s=>{if(s.dataset.src){const i=new Image();i.src=s.dataset.src;s.prepend(i)}});
+
+/* ---------- 데모 컨트롤 ---------- */
+const demo=$('#demo');
+function showDemo(){demo.style.display=S.mode==='demo'&&!document.body.classList.contains('kiosk')?'block':'none'}
+$('#hS').value=D.hum;$('#tS').value=D.temp;
+$('#hS').oninput=e=>{D.hum=+e.target.value;$('#hv').textContent=D.hum+'%'};$('#tS').oninput=e=>{D.temp=+e.target.value;$('#tv').textContent=D.temp+'°C'};
+$('#hv').textContent=D.hum+'%';$('#tv').textContent=D.temp+'°C';
+$('#bTouch').onclick=()=>{if(S.mode!=='demo')return;D.lamp=!D.lamp;D.count++;S.lastTouch=Date.now();kick()};
+$('#bReset').onclick=()=>{D.hum=45;D.temp=CFG.temperature.base;D.lamp=false;D.count=0;S.lastTouch=null;$('#hS').value=45;$('#tS').value=D.temp;$('#hv').textContent='45%';$('#tv').textContent=D.temp+'°C'};
+$('#bMode').onclick=()=>{setMode(S.mode==='demo'?'live':'demo');showDemo();if(S.mode==='live')demo.style.display='block'};
+$('#bHide').onclick=()=>demo.style.display='none';
+addEventListener('keydown',e=>{if(e.key==='d'||e.key==='D')demo.style.display=demo.style.display==='none'?'block':'none'});
+$('#modeBtn').onclick=e=>{e.preventDefault();setMode(S.mode==='demo'?'live':'demo');showDemo()};
+$('#touchV').onclick=controlLamp;
+setMode(S.mode);showDemo();
+if(P.has('demo')){setMode('demo');showDemo()}
+})();
+</script>
+</body>
+</html>

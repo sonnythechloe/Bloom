@@ -1,0 +1,4 @@
+pyserial
+websockets>=13
+qrcode
+pillow
